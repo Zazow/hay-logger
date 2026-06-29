@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-paper text-ink antialiased;
+  margin: 0;
+  font-feature-settings: 'cv02', 'cv03', 'cv04';
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Respect the notch / home indicator when installed as a PWA. */
+.safe-top {
+  padding-top: max(env(safe-area-inset-top), 0px);
+}
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+
+@layer components {
+  .card {
+    @apply bg-card border border-line rounded-xl2 shadow-soft;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-medium transition active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-white px-5 py-3 hover:brightness-105;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-card px-4 py-2 text-ink hover:bg-paper;
+  }
+  .chip {
+    @apply inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm transition select-none cursor-pointer;
+  }
+  .field-label {
+    @apply text-sm font-medium text-muted;
+  }
+  .input {
+    @apply w-full rounded-xl border border-line bg-card px-3 py-2.5 text-ink outline-none focus:border-accent;
+  }
+}
+
+/* VAS slider */
+.vas-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  border-radius: 999px;
+  outline: none;
+  border: 1px solid #e9e3d7;
+}
+.vas-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #fffefb;
+  border: 3px solid #3f7d6e;
+  box-shadow: 0 2px 6px rgba(43, 42, 38, 0.18);
+  cursor: pointer;
+}
+.vas-range::-moz-range-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #fffefb;
+  border: 3px solid #3f7d6e;
+  box-shadow: 0 2px 6px rgba(43, 42, 38, 0.18);
+  cursor: pointer;
+}
+.vas-range.untouched::-webkit-slider-thumb {
+  border-color: #a8a294;
+}
+.vas-range.untouched::-moz-range-thumb {
+  border-color: #a8a294;
+}
+
+/* Print: just the report, clean and clinical. */
+@media print {
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-page {
+    box-shadow: none !important;
+    border: none !important;
+  }
+  @page {
+    margin: 14mm;
+  }
+}

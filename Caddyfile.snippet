@@ -1,0 +1,12 @@
+# Add to your homelab Caddyfile. `tls internal` issues a cert from Caddy's own
+# internal CA so the PWA, geolocation, and web push (which all require HTTPS /
+# a secure context) work on the kagh network.
+
+hay.kagh {
+	tls internal
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}
+
+# Tip: trust Caddy's internal root CA on your Pixel so the cert is green:
+#   the root is at  /data/caddy/pki/authorities/local/root.crt  in the Caddy container.

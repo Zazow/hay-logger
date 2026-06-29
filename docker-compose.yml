@@ -1,0 +1,19 @@
+services:
+  hay-logger:
+    # Pulled from GitHub Container Registry (built by .github/workflows/docker-publish.yml).
+    # In Dockge: create a stack, paste this compose, add the .env below, then Deploy.
+    image: ghcr.io/zazow/hay-logger:latest
+    container_name: hay-logger
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data # SQLite database (irreplaceable — back this up)
+      - ./backups:/app/backups # nightly DB snapshots
+    # Local development build instead of pulling:
+    #   docker compose up -d --build   (after uncommenting the next line)
+    # build: .
+# Caddy then reverse-proxies hay.kagh -> 127.0.0.1:8080 (see Caddyfile.snippet).

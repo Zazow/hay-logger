@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+data
+backups
+.git
+.github
+.claude
+.env
+*.sqlite
+*.log
+*.md
+.DS_Store
