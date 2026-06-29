@@ -92,6 +92,7 @@ export const api = {
     req<{ subscribed: boolean }>('/push/subscribe', { method: 'POST', ...body(sub) }),
   unsubscribePush: (endpoint: string) =>
     req<{ subscribed: boolean }>('/push/unsubscribe', { method: 'POST', ...body({ endpoint }) }),
+  testPush: () => req<{ sent: boolean; count: number }>('/push/test', { method: 'POST' }),
 };
 
 export const exportUrl = (format: 'csv' | 'json') => `/api/export?format=${format}`;

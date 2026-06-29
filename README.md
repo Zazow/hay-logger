@@ -53,13 +53,13 @@ which builds the image and publishes it to the GitHub Container Registry as
 2. Add a `.env` (from [`.env.example`](./.env.example)): set `AUTH_USERNAME`,
    `AUTH_PASSWORD`, `SESSION_SECRET` (`openssl rand -hex 32`), and the three
    `VAPID_*` keys.
-3. **Deploy** — Dockge pulls the image and starts it on `:8080`.
+3. **Deploy** — Dockge pulls the image and starts it on `:11437`.
 
 **Updating:** push to GitHub → the Action rebuilds `:latest` → in Dockge hit
 **Pull** then **Deploy** (your `./data` volume is preserved).
 
 Then point Caddy at it (see [`Caddyfile.snippet`](./Caddyfile.snippet)) so
-`https://hay.kagh/` proxies to `127.0.0.1:8080`. HTTPS is required for
+`https://hay.kagh/` proxies to `127.0.0.1:11437`. HTTPS is required for
 geolocation, install-to-home-screen, and push.
 
 On your Pixel: open `https://hay.kagh/`, **Add to Home screen**, complete the

@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
 import type { CalendarCell } from '@hay/shared';
 import { CONTROL_BAND_LABEL, vasBand } from '@hay/shared';
-import { formatLongDate, parseLocalDate, vasColor, vasTextColor } from '../lib/format';
+import { formatLongDate, parseLocalDate, vasColor } from '../lib/format';
 
-const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const CELL = 22; // px — fixed so weekday labels and day cells align exactly
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Sunday-anchored rows; label only Mon/Wed/Fri like GitHub to avoid clutter.
+const ROW_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+
+const TRAVEL_COLOR = '#3b6db5';
+const AH_COLOR = '#2b2a26';
+const SPRAY_MISS_COLOR = '#e11d48'; // days the nightly spray was missed
 
 interface Layers {
   antihistamine: boolean;
@@ -13,32 +19,31 @@ interface Layers {
   travel: boolean;
 }
 
-/** tan→brown underline whose saturation tracks dust load (fixed scale, ~0–200 µg/m³). */
+/** tan→brown underline whose saturation tracks dust load (fixed scale, ~0–300 µg/m³). */
 function dustColor(dust: number | null): string | null {
   if (dust === null || Number.isNaN(dust) || dust <= 0) return null;
-  const t = Math.max(0, Math.min(1, dust / 200));
-  // pale tan (216,196,160) → saturated brown (120,72,30)
-  const r = Math.round(216 + t * (120 - 216));
-  const g = Math.round(196 + t * (72 - 196));
-  const b = Math.round(160 + t * (30 - 160));
+  const t = Math.max(0, Math.min(1, dust / 300));
+  const r = Math.round(214 + t * (120 - 214));
+  const g = Math.round(190 + t * (66 - 190));
+  const b = Math.round(150 + t * (24 - 150));
   return `rgb(${r}, ${g}, ${b})`;
 }
 
 interface Week {
-  monthKey: string; // 'YYYY-MM' of the week's first day, for month grouping
-  days: (CalendarCell | null)[]; // length 7, Sun..Sat, null = padding
+  monthKey: string;
+  days: (CalendarCell | null)[];
 }
 
-/** Bucket cells into Sunday-anchored weeks, padding the leading/trailing gaps. */
+function emptyCell(date: string): CalendarCell {
+  return { date, vas: null, band: null, nasalSprayTaken: null, antihistamineCount: 0, region: null, dust: null, pm2_5: null, logged: false };
+}
+
 function toWeeks(cells: CalendarCell[]): Week[] {
   if (cells.length === 0) return [];
   const sorted = [...cells].sort((a, b) => a.date.localeCompare(b.date));
   const byDate = new Map(sorted.map((c) => [c.date, c]));
-
   const first = parseLocalDate(sorted[0]!.date);
   const last = parseLocalDate(sorted[sorted.length - 1]!.date);
-
-  // Walk from the Sunday on/before the first day to the last day.
   const cursor = new Date(first);
   cursor.setDate(cursor.getDate() - cursor.getDay());
 
@@ -47,18 +52,10 @@ function toWeeks(cells: CalendarCell[]): Week[] {
     const days: (CalendarCell | null)[] = [];
     let monthKey = '';
     for (let i = 0; i < 7; i++) {
-      const y = cursor.getFullYear();
-      const m = String(cursor.getMonth() + 1).padStart(2, '0');
-      const d = String(cursor.getDate()).padStart(2, '0');
-      const key = `${y}-${m}-${d}`;
-      if (i === 0) monthKey = `${y}-${m}`;
-      const cell = byDate.get(key) ?? null;
-      // Only include in-range days; out-of-range gets null padding.
-      if (cursor >= first && cursor <= last) {
-        days.push(cell ?? { ...emptyCell(key) });
-      } else {
-        days.push(null);
-      }
+      const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+      if (i === 0) monthKey = key.slice(0, 7);
+      const inRange = cursor >= first && cursor <= last;
+      days.push(inRange ? byDate.get(key) ?? emptyCell(key) : null);
       cursor.setDate(cursor.getDate() + 1);
     }
     weeks.push({ monthKey, days });
@@ -66,161 +63,115 @@ function toWeeks(cells: CalendarCell[]): Week[] {
   return weeks;
 }
 
-function emptyCell(date: string): CalendarCell {
-  return {
-    date,
-    vas: null,
-    band: null,
-    nasalSprayTaken: null,
-    antihistamineCount: 0,
-    region: null,
-    dust: null,
-    pm2_5: null,
-    logged: false,
-  };
-}
-
 function LayerToggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`chip ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-card text-muted'}`}
+      className={`chip !px-3 !py-1.5 text-xs ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-card text-muted'}`}
     >
       {label}
     </button>
   );
 }
 
-function DayCell({
-  cell,
-  layers,
-  selected,
-  onSelect,
-}: {
-  cell: CalendarCell | null;
-  layers: Layers;
-  selected: boolean;
-  onSelect: (c: CalendarCell) => void;
-}) {
-  if (!cell) return <div className="aspect-square" />;
+function DayCell({ cell, layers, selected, onSelect }: { cell: CalendarCell | null; layers: Layers; selected: boolean; onSelect: (c: CalendarCell) => void }) {
+  if (!cell) return <div style={{ width: CELL, height: CELL }} />;
 
   const fill = cell.logged ? vasColor(cell.vas) : '#efeae0';
   const dust = layers.dust ? dustColor(cell.dust) : null;
-  const showRing = layers.spray && cell.nasalSprayTaken === true;
+  const showSprayMiss = layers.spray && cell.logged && cell.nasalSprayTaken === false;
   const showTravel = layers.travel && cell.region === 'europe';
-  const ah = cell.antihistamineCount;
+  const showAh = layers.antihistamine && cell.antihistamineCount > 0;
 
   return (
     <button
       type="button"
       onClick={() => onSelect(cell)}
-      className={`relative aspect-square w-full overflow-hidden rounded-md text-[9px] leading-none transition ${
-        selected ? 'ring-2 ring-ink ring-offset-1 ring-offset-paper' : ''
-      } ${showRing ? 'outline outline-2 -outline-offset-2 outline-accent' : ''}`}
-      style={{ backgroundColor: fill, color: cell.logged ? vasTextColor(cell.vas) : '#a8a294' }}
+      style={{ width: CELL, height: CELL, backgroundColor: fill }}
+      className={`relative shrink-0 rounded-[5px] transition ${selected ? 'ring-2 ring-ink ring-offset-1 ring-offset-paper' : ''}`}
       title={cell.logged ? `${formatLongDate(cell.date)} · VAS ${cell.vas}` : `${formatLongDate(cell.date)} · not logged`}
     >
-      <span className="absolute left-1 top-1 tabular-nums opacity-80">{parseLocalDate(cell.date).getDate()}</span>
-
-      {layers.antihistamine && ah > 0 && (
-        <span className="absolute right-0.5 top-0.5 font-semibold leading-none">{ah > 1 ? ah : '•'}</span>
+      {showSprayMiss && (
+        <span className="absolute left-[3px] top-[3px] block rounded-full" style={{ width: 6, height: 6, background: SPRAY_MISS_COLOR }} />
       )}
-
-      {showTravel && <span className="absolute bottom-0.5 right-0.5 leading-none">✈</span>}
-
-      {dust && <span className="absolute inset-x-0 bottom-0 h-1" style={{ backgroundColor: dust }} />}
+      {showAh && (
+        <span className="absolute right-[3px] top-[3px] block rounded-full" style={{ width: 6, height: 6, background: AH_COLOR }} />
+      )}
+      {showTravel && (
+        <span className="absolute bottom-[3px] left-[3px] block rounded-full" style={{ width: 6, height: 6, background: TRAVEL_COLOR }} />
+      )}
+      {dust && <span className="absolute inset-x-[2px] bottom-[2px] rounded-full" style={{ height: 3, backgroundColor: dust }} />}
     </button>
   );
 }
 
+function Swatch({ color }: { color: string }) {
+  return <span className="inline-block rounded-full align-middle" style={{ width: 8, height: 8, background: color }} />;
+}
+
 /**
- * GitHub-style month-grouped calendar. Cell fill encodes VAS (the hero signal,
- * fixed 0–10 scale); secondary layers (antihistamine dot, dust underline,
- * spray ring, travel marker) are toggleable. Tapping a day opens a detail row.
+ * Calendar heatmap: cell fill = VAS (hero, fixed 0–10 scale). Secondary layers
+ * (antihistamine dot, dust underline, missed-spray dot, travel dot) are toggleable.
+ * Tap a day for its detail. Scrolls horizontally on narrow screens.
  */
 export function CalendarHeatmap({ cells }: { cells: CalendarCell[] }) {
   const [layers, setLayers] = useState<Layers>({ antihistamine: true, dust: true, spray: true, travel: true });
   const [selected, setSelected] = useState<CalendarCell | null>(null);
-
   const weeks = useMemo(() => toWeeks(cells), [cells]);
 
-  function toggle(key: keyof Layers) {
-    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
+  const toggle = (key: keyof Layers) => setLayers((p) => ({ ...p, [key]: !p[key] }));
 
-  // Month labels above the week columns: show a label only when the month changes.
   const monthLabels = weeks.map((w, i) => {
-    const prev = i > 0 ? weeks[i - 1]!.monthKey : null;
-    if (w.monthKey === prev) return '';
-    const parts = w.monthKey.split('-');
-    const m = Number(parts[1]) - 1;
-    return MONTH_NAMES[m] ?? '';
+    if (i > 0 && w.monthKey === weeks[i - 1]!.monthKey) return '';
+    return MONTH_NAMES[Number(w.monthKey.split('-')[1]) - 1] ?? '';
   });
 
   return (
     <div className="space-y-3">
-      {/* Layer toggles */}
       <div className="flex flex-wrap gap-2">
         <LayerToggle on={layers.antihistamine} label="💊 Antihistamine" onClick={() => toggle('antihistamine')} />
         <LayerToggle on={layers.dust} label="🟫 Dust" onClick={() => toggle('dust')} />
-        <LayerToggle on={layers.spray} label="⭕ Spray" onClick={() => toggle('spray')} />
-        <LayerToggle on={layers.travel} label="✈ Travel" onClick={() => toggle('travel')} />
+        <LayerToggle on={layers.spray} label="🔴 Missed spray" onClick={() => toggle('spray')} />
+        <LayerToggle on={layers.travel} label="✈️ Travel" onClick={() => toggle('travel')} />
       </div>
 
-      {/* Calendar grid: weekday column + scrollable weeks */}
-      <div className="overflow-x-auto">
-        <div className="flex gap-2">
+      <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div className="flex gap-1">
           {/* Weekday labels */}
-          <div className="flex flex-col">
-            <div className="h-4" />
-            <div className="grid grid-rows-7 gap-1">
-              {WEEKDAY_LABELS.map((d, i) => (
-                <div key={i} className="flex h-4 w-3 items-center justify-center text-[9px] text-faint">
-                  {d}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Weeks as columns */}
-          <div className="flex gap-1">
-            {weeks.map((w, wi) => (
-              <div key={wi} className="flex flex-col">
-                <div className="h-4 text-[9px] text-faint">{monthLabels[wi]}</div>
-                <div className="grid grid-rows-7 gap-1" style={{ width: 18 }}>
-                  {w.days.map((cell, di) => (
-                    <DayCell
-                      key={di}
-                      cell={cell}
-                      layers={layers}
-                      selected={Boolean(cell && selected && cell.date === selected.date && cell.logged)}
-                      onSelect={setSelected}
-                    />
-                  ))}
-                </div>
+          <div className="flex shrink-0 flex-col gap-1 pr-1">
+            <div style={{ height: 14 }} />
+            {ROW_LABELS.map((d, i) => (
+              <div key={i} className="flex items-center justify-end text-[9px] text-faint" style={{ height: CELL, width: 20 }}>
+                {d}
               </div>
             ))}
           </div>
+
+          {/* Weeks as columns */}
+          {weeks.map((w, wi) => (
+            <div key={wi} className="flex shrink-0 flex-col gap-1">
+              <div className="overflow-visible whitespace-nowrap text-[9px] text-faint" style={{ height: 14 }}>
+                {monthLabels[wi]}
+              </div>
+              {w.days.map((cell, di) => (
+                <DayCell key={di} cell={cell} layers={layers} selected={Boolean(cell && selected && cell.date === selected.date && cell.logged)} onSelect={setSelected} />
+              ))}
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Selected-day detail row */}
+      {/* Selected-day detail */}
       {selected && (
         <div className="rounded-xl border border-line bg-paper px-3 py-2.5 text-sm">
           <div className="flex items-center justify-between">
             <span className="font-medium">{formatLongDate(selected.date)}</span>
-            <button className="text-faint hover:text-ink" onClick={() => setSelected(null)}>
-              ✕
-            </button>
+            <button className="text-faint hover:text-ink" onClick={() => setSelected(null)}>✕</button>
           </div>
           {selected.logged ? (
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted">
-              <span>
-                VAS{' '}
-                <span className="font-semibold text-ink tabular-nums">{selected.vas}</span>{' '}
-                {selected.band ? `· ${CONTROL_BAND_LABEL[selected.band]}` : selected.vas !== null ? `· ${CONTROL_BAND_LABEL[vasBand(selected.vas)]}` : ''}
-              </span>
+              <span>VAS <span className="font-semibold text-ink tabular-nums">{selected.vas}</span>{selected.vas !== null ? ` · ${CONTROL_BAND_LABEL[selected.band ?? vasBand(selected.vas)]}` : ''}</span>
               <span>Spray: {selected.nasalSprayTaken ? 'yes' : 'no'}</span>
               <span>Antihistamine: {selected.antihistamineCount}</span>
               {selected.dust !== null && <span>Dust: {Math.round(selected.dust)} µg/m³</span>}
@@ -232,19 +183,19 @@ export function CalendarHeatmap({ cells }: { cells: CalendarCell[] }) {
       )}
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="flex">
+          <span className="inline-flex overflow-hidden rounded">
             {[0, 2, 4, 6, 8, 10].map((v) => (
-              <span key={v} className="h-3 w-3" style={{ backgroundColor: vasColor(v) }} />
+              <span key={v} style={{ width: 12, height: 12, backgroundColor: vasColor(v) }} />
             ))}
           </span>
-          VAS 0 → 10
+          VAS 0→10
         </span>
-        <span>• antihistamine</span>
-        <span>underline = dust</span>
-        <span>ring = spray</span>
-        <span>✈ travel</span>
+        <span className="inline-flex items-center gap-1.5"><Swatch color={AH_COLOR} /> antihistamine</span>
+        <span className="inline-flex items-center gap-1.5"><Swatch color={TRAVEL_COLOR} /> travel</span>
+        <span className="inline-flex items-center gap-1.5"><Swatch color="#9c6b2e" /> dust</span>
+        <span className="inline-flex items-center gap-1.5"><Swatch color={SPRAY_MISS_COLOR} /> missed spray</span>
       </div>
     </div>
   );

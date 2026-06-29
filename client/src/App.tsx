@@ -4,6 +4,7 @@ import { Spinner } from './ui/kit';
 import LoginPage from './pages/LoginPage';
 import OnboardingWizard from './pages/OnboardingWizard';
 import EntryPage from './pages/EntryPage';
+import DemoPage from './pages/DemoPage';
 import DashboardPage from './pages/DashboardPage';
 import ReportPage from './pages/ReportPage';
 import SettingsPage from './pages/SettingsPage';
@@ -56,6 +57,10 @@ function Shell() {
 
 export default function App() {
   const { loading, authenticated, settings } = useApp();
+  const { pathname } = useLocation();
+
+  // Dev-only visual harness with fake data — outside the auth gate.
+  if (pathname === '/__demo') return <DemoPage />;
 
   if (loading) return <Spinner label="Loading…" />;
   if (!authenticated) return <LoginPage />;

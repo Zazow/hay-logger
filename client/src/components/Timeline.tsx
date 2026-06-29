@@ -90,7 +90,7 @@ export function Timeline({ points, envFields }: { points: TimelinePoint[]; envFi
       marginRight: 12,
       marginTop: 10,
       x: { type: 'utc', domain: xDomain, ticks: 6, label: null, grid: false },
-      y: { domain: [0, 10], label: 'VAS', ticks: [0, 2, 5, 10], grid: false },
+      y: { domain: [0, 10], label: 'VAS', labelAnchor: 'center', ticks: [0, 2, 5, 10], grid: false },
       marks: [
         ...bands.map((b) =>
           Plot.rect([b], {

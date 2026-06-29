@@ -62,9 +62,11 @@ export function AntihistamineFab() {
     <>
       <button
         onClick={openModal}
-        className="no-print fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-medium text-paper shadow-soft active:scale-95 safe-bottom"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5rem)' }}
+        className="no-print fixed right-4 z-40 inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-3 text-sm font-medium leading-none text-paper shadow-soft active:scale-95"
       >
-        ＋ Antihistamine
+        <span className="text-base leading-none">＋</span>
+        <span>Antihistamine</span>
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Log an antihistamine">

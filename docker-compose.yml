@@ -7,13 +7,13 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      PORT: 8080
+      PORT: "11437"
     ports:
-      - "8080:8080"
+      - "11437:11437"
     volumes:
       - ./data:/app/data # SQLite database (irreplaceable — back this up)
       - ./backups:/app/backups # nightly DB snapshots
     # Local development build instead of pulling:
     #   docker compose up -d --build   (after uncommenting the next line)
     # build: .
-# Caddy then reverse-proxies hay.kagh -> 127.0.0.1:8080 (see Caddyfile.snippet).
+# Caddy then reverse-proxies hay.kagh -> 127.0.0.1:11437 (see Caddyfile.snippet).

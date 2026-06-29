@@ -10,7 +10,7 @@ import {
   upsertMedication,
   upsertTag,
 } from '../db/repo.js';
-import { removeSubscription, saveSubscription, subscriptionCount } from '../services/push.js';
+import { removeSubscription, saveSubscription, sendToAll, subscriptionCount } from '../services/push.js';
 
 export const configRouter = Router();
 
@@ -109,4 +109,18 @@ configRouter.post('/push/unsubscribe', (req, res) => {
   const endpoint = z.string().url().safeParse(req.body?.endpoint);
   if (endpoint.success) removeSubscription(endpoint.data);
   res.json({ subscribed: false, count: subscriptionCount() });
+});
+
+configRouter.post('/push/test', async (_req, res) => {
+  const count = subscriptionCount();
+  if (count === 0) {
+    res.status(400).json({ error: 'No device subscribed. Enable reminders first.' });
+    return;
+  }
+  await sendToAll({
+    title: 'Hay Logger test 🌿',
+    body: "Notifications work — your daily reminder will look like this.",
+    url: '/',
+  });
+  res.json({ sent: true, count });
 });

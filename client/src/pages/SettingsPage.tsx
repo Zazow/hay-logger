@@ -144,6 +144,17 @@ function RemindersSection({ settings, onSaved }: { settings: Settings; onSaved: 
   const [tz, setTz] = useState(settings.reminderTimezone || deviceTimezone());
   const [pushOn, setPushOn] = useState(Boolean(me?.pushSubscribed));
   const [pushBusy, setPushBusy] = useState(false);
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent'>('idle');
+
+  async function sendTest() {
+    setTestState('sending');
+    try {
+      await api.testPush();
+      setTestState('sent');
+    } catch {
+      setTestState('idle');
+    }
+  }
 
   useEffect(() => {
     setTimes(settings.reminderTimes.length ? settings.reminderTimes : ['07:00']);
@@ -242,11 +253,18 @@ function RemindersSection({ settings, onSaved }: { settings: Settings; onSaved: 
         />
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {pushSupported() && me?.vapidPublicKey ? (
-          <Button variant="ghost" onClick={togglePush} disabled={pushBusy}>
-            {pushBusy ? 'Working…' : pushOn ? 'Disable push notifications' : 'Enable push notifications'}
-          </Button>
+          <>
+            <Button variant="ghost" onClick={togglePush} disabled={pushBusy}>
+              {pushBusy ? 'Working…' : pushOn ? 'Disable push notifications' : 'Enable push notifications'}
+            </Button>
+            {pushOn && (
+              <Button variant="ghost" onClick={sendTest} disabled={testState === 'sending'}>
+                {testState === 'sending' ? 'Sending…' : testState === 'sent' ? '✓ Sent' : 'Send test'}
+              </Button>
+            )}
+          </>
         ) : (
           <p className="text-xs text-muted">Push unavailable on this device/browser.</p>
         )}

@@ -8,6 +8,7 @@ import { Button, Card, Spinner, Toggle, Modal } from '../ui/kit';
 import { VasSlider } from '../components/VasSlider';
 import { SymptomChips } from '../components/SymptomChips';
 import { EnvContextCard } from '../components/EnvContextCard';
+import { ReminderBanner } from '../components/ReminderBanner';
 
 interface Loc {
   latitude: number;
@@ -158,6 +159,8 @@ export default function EntryPage() {
 
   return (
     <div className="space-y-4">
+      <ReminderBanner />
+
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold">{formatDate(date)}</h1>
